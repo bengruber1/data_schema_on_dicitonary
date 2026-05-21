@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OatFi Schema</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    overflow: hidden;
+    background: #0f1117;
+  }
+
+  #root {
+    position: relative;
+    width: 100%;
+    height: 800px;
+    font-family: 'Courier New', monospace;
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+    background: #0f1117;
+  }
+
+  /* TOOLBAR */
+  #toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: #161b27;
+    border-bottom: 1px solid #1e2535;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  #toolbar h1 { font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 0.1em; text-transform: uppercase; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #64748b; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 2px; }
+  .sep { width: 1px; height: 14px; background: #1e2535; }
+  #search {
+    margin-left: auto;
+    background: #1e2535; border: 1px solid #2d3748; border-radius: 4px;
+    color: #e2e8f0; font-family: inherit; font-size: 11px;
+    padding: 4px 9px; width: 160px; outline: none;
+  }
+  #search:focus { border-color: #4f7cff; }
+  #search::placeholder { color: #4a5568; }
+  #reset-btn {
+    background: #1e2535; border: 1px solid #2d3748; border-radius: 4px;
+    color: #94a3b8; font-family: inherit; font-size: 11px;
+    padding: 4px 9px; cursor: pointer;
+  }
+  #reset-btn:hover { border-color: #4f7cff; color: #fff; }
+
+  /* MAIN */
+  #main { display: flex; flex: 1; overflow: hidden; position: relative; min-height: 0; }
+
+  /* CANVAS */
+  #canvas-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+  }
+  #canvas-wrap.dragging { cursor: grabbing; }
+
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+  }
+
+  #edge-svg {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  #edge-svg path, #edge-svg line {
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+  #edge-svg path.edge-hit {
+    stroke: transparent;
+    stroke-width: 12px;
+    fill: none;
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+
+  /* TABLE NODES */
+  .tnode {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 5px;
+    border: 1px solid;
+    padding: 6px 12px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .tnode:hover { box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
+  .tnode.selected { box-shadow: 0 0 0 2px #fff; border-color: #fff !important; color: #fff !important; }
+
+  .tnode.domain-Partners { background: #131f3d; border-color: #2d4499; color: #93c5fd; }
+  .tnode.domain-Loans    { background: #0b1f11; border-color: #1f6b30; color: #86efac; }
+  .tnode.domain-Credit   { background: #1f1408; border-color: #9a5000; color: #fbbf24; }
+
+  /* DOMAIN LABELS */
+  .dlabel {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* PANEL */
+  #panel {
+    width: 0;
+    background: #161b27;
+    border-left: 0px solid #1e2535;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: width 0.18s ease, border-left-width 0.18s ease;
+  }
+  #panel.open { width: 270px; border-left-width: 1px; }
+
+  #panel-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid #1e2535;
+    flex-shrink: 0;
+  }
+  #panel-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  #panel-domain { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: 3px; }
+  #panel-title { font-size: 12px; font-weight: 700; color: #e2e8f0; word-break: break-all; line-height: 1.3; }
+  #panel-grain { font-size: 10px; color: #64748b; margin-top: 4px; line-height: 1.4; }
+  #panel-close { background: none; border: none; color: #4a5568; font-size: 18px; cursor: pointer; line-height: 1; padding: 0; flex-shrink: 0; }
+  #panel-close:hover { color: #fff; }
+
+  #panel-body { flex: 1; overflow-y: auto; padding: 10px 14px; }
+  #panel-body::-webkit-scrollbar { width: 3px; }
+  #panel-body::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 2px; }
+
+  .sec { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #4a5568; font-weight: 700; margin: 12px 0 6px; }
+  .sec:first-child { margin-top: 0; }
+
+  .col-row { display: flex; align-items: center; gap: 5px; padding: 4px 0; border-bottom: 1px solid #1a2030; font-size: 10.5px; }
+  .col-row:last-child { border-bottom: none; }
+  .col-name { color: #93c5fd; flex: 1; word-break: break-all; }
+  .col-type { color: #475569; font-size: 9.5px; flex-shrink: 0; }
+  .badge { font-size: 8.5px; padding: 1px 4px; border-radius: 2px; font-weight: 700; flex-shrink: 0; }
+  .pk { background: #1e3a5f; color: #60a5fa; }
+  .fk { background: #1e3a2f; color: #34d399; }
+
+  .join-row { padding: 5px 0; border-bottom: 1px solid #1a2030; font-size: 10.5px; }
+  .join-row:last-child { border-bottom: none; }
+  .join-tbl { color: #fbbf24; font-weight: 600; display: block; margin-bottom: 1px; }
+  .join-cols { color: #64748b; font-size: 9.5px; }
+
+  .orderby-box {
+    background: #0d1a0f;
+    border: 1px solid #1f6b30;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 10px;
+    color: #86efac;
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .orderby-box .ob-comment { color: #2d6b30; display: block; }
+
+  .retool-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #0d1633;
+    border: 1px solid #2d4499;
+    border-radius: 4px;
+    padding: 7px 10px;
+    color: #93c5fd;
+    font-size: 10.5px;
+    text-decoration: none;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .retool-link:hover { border-color: #4f7cff; color: #fff; }
+
+  /* EDGE TOOLTIP */
+  #etip {
+    position: absolute;
+    display: none;
+    background: #1e2535;
+    border: 1px solid #4f7cff;
+    border-radius: 5px;
+    padding: 10px 12px;
+    min-width: 220px;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    font-size: 11px;
+  }
+  #etip.show { display: block; }
+  #etip-close { position: absolute; top: 5px; right: 8px; background: none; border: none; color: #4a5568; font-size: 15px; cursor: pointer; }
+  #etip-close:hover { color: #fff; }
+  .etip-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #4f7cff; font-weight: 700; margin-bottom: 8px; }
+  .etip-tbl { font-size: 10px; font-weight: 700; margin-bottom: 2px; }
+  .etip-col { display: inline-block; background: #0d1a33; border: 1px solid #2d4499; border-radius: 3px; padding: 2px 6px; color: #93c5fd; font-size: 10.5px; margin-bottom: 6px; }
+  .etip-arrow { color: #4a5568; font-size: 13px; display: block; margin-bottom: 4px; }
+
+  #hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #2d3748; pointer-events: none; white-space: nowrap; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<div id="root">
+<div id="toolbar">
+  <h1>OatFi Schema</h1>
+  <div class="leg"><div class="leg-dot" style="background:#3b5bdb"></div>Partners</div>
+  <div class="leg"><div class="leg-dot" style="background:#2f9e44"></div>Loans</div>
+  <div class="leg"><div class="leg-dot" style="background:#e67700"></div>Credit</div>
+  <div class="sep"></div>
+  <div class="leg" style="color:#3a4558;">Click table · Click arrow for join</div>
+  <input id="search" type="text" placeholder="Filter tables…"/>
+  <button id="reset-btn">Reset</button>
+</div>
+
+<div id="main">
+  <div id="canvas-wrap">
+    <div id="canvas">
+      <svg id="edge-svg"></svg>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="panel-header">
+      <div id="panel-top">
+        <div>
+          <div id="panel-domain"></div>
+          <div id="panel-title"></div>
+        </div>
+        <button id="panel-close">×</button>
+      </div>
+      <div id="panel-grain"></div>
+    </div>
+    <div id="panel-body"></div>
+  </div>
+
+  <div id="etip">
+    <button id="etip-close">×</button>
+    <div id="etip-content"></div>
+  </div>
+
+  <div id="hint">Click any table to inspect · Click any arrow for join details</div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+
+const DOMAIN_COLORS = {
+  Partners: { border: '#2d4499', bg: '#131f3d', text: '#93c5fd', accent: '#3b5bdb' },
+  Loans:    { border: '#1f6b30', bg: '#0b1f11', text: '#86efac', accent: '#2f9e44' },
+  Credit:   { border: '#9a5000', bg: '#1f1408', text: '#fbbf24', accent: '#e67700' },
+};
+
+const TABLES = {
+  MART_BUS_INFO: { domain:'Partners', grain:'One row per organization', orderBy:'ORG_CREATED_AT ASC', columns:[
+    {name:'ORG_ID',type:'TEXT',pk:true},{name:'PARTNER_ID',type:'TEXT'},{name:'HERON_ID',type:'TEXT'},
+    {name:'ORG_NAME',type:'TEXT'},{name:'ORG_ACCOUNT_STATUS',type:'TEXT'},{name:'CRED_LIM',type:'NUMBER'},{name:'ORG_KYB_REVIEW_STATUS',type:'TEXT'}]},
+  MART_CORE_LOAN_PRG: { domain:'Partners', grain:'One row per loan program', orderBy:'LMS_LOAN_PRG_CREATED_AT ASC', columns:[
+    {name:'LMS_LOAN_PRG_ID',type:'TEXT',pk:true},{name:'LMS_LOAN_PRG_PARTNER',type:'TEXT'},
+    {name:'LMS_LOAN_PRG_NAME',type:'TEXT'},{name:'LMS_LOAN_PRG_TYPE',type:'TEXT'},{name:'LMS_LOAN_PRG_IS_FIXED_FEE',type:'TEXT'}]},
+  MART_INTERNAL_CREDIT_ACCOUNT: { domain:'Partners', grain:'One row per org credit parameter', orderBy:'ORG_PARAM_BUSINESS ASC, ORG_PARAM_CREATED_AT ASC', columns:[
+    {name:'ORG_PARAM_ID',type:'TEXT',pk:true},{name:'ORG_PARAM_BUSINESS',type:'TEXT',fk:true},
+    {name:'ORG_PARAM_TYPE',type:'TEXT'},{name:'ORG_PARAM_VALUE',type:'TEXT'}]},
+  MART_CORE_SUMMARY: { domain:'Loans', grain:'One row per loan', orderBy:'ORIGINATION_DATE ASC', columns:[
+    {name:'LOAN_ID',type:'TEXT',pk:true},{name:'ORGANIZATION_ID',type:'TEXT',fk:true},{name:'LOAN_PROGRAM',type:'TEXT',fk:true},
+    {name:'LOAN_STATUS',type:'TEXT'},{name:'ORIGINAL_AMOUNT',type:'NUMBER'},{name:'OUTSTANDING_BALANCE',type:'NUMBER'},{name:'FUNDING_DATE',type:'TIMESTAMP'}]},
+  MART_CORE_LBH: { domain:'Loans', grain:'One row per loan per day', orderBy:'LMS_LBH_LOAN_ID ASC, LMS_LBH_DATE ASC', columns:[
+    {name:'LMS_LBH_LOAN_ID',type:'TEXT',fk:true},{name:'LMS_LBH_LOAN_PRG_ID',type:'TEXT',fk:true},
+    {name:'LMS_LBH_DATE',type:'DATE'},{name:'LMS_LBH_PRINCIPAL_BALANCE',type:'NUMBER'},{name:'LMS_LBH_DAYS_PAST_DUE',type:'NUMBER'},{name:'LMS_LBH_STATUS',type:'TEXT'}]},
+  MART_CORE_FULL_TRSCT: { domain:'Loans', grain:'One row per transaction', orderBy:'LOAN_ID ASC, FUNDING_DATE ASC', columns:[
+    {name:'TRSCT_ID',type:'TEXT',pk:true},{name:'LOAN_ID',type:'TEXT',fk:true},{name:'TYPE',type:'TEXT'},
+    {name:'AMOUNT',type:'NUMBER'},{name:'FUNDING_DATE',type:'TIMESTAMP'},{name:'TRANSFER_METHOD',type:'TEXT'}]},
+  MART_INST_LBH: { domain:'Loans', grain:'One row per installment per day', orderBy:'LMS_INST_LOAN ASC, LMS_INST_DATE ASC', columns:[
+    {name:'LMS_INST_ID',type:'TEXT',pk:true},{name:'LMS_INST_LOAN',type:'TEXT',fk:true},{name:'LMS_INST_DATE',type:'TEXT'},
+    {name:'LMS_INST_PRINCIPAL_BALANCE',type:'FLOAT'},{name:'LMS_INST_STATUS',type:'TEXT'},{name:'LMS_INST_DAYS_PAST_DUE',type:'NUMBER'}]},
+  UNDERWRITING_ALL: { domain:'Credit', grain:'One row per underwrite', orderBy:'UNDERWRITTEN_DATE ASC', columns:[
+    {name:'ORG_ID',type:'TEXT',fk:true},{name:'DATA_METADATA_DECISION_ID',type:'TEXT'},{name:'TAKTILE_ID',type:'TEXT'},
+    {name:'UNDERWRITING_DECISION',type:'TEXT'},{name:'DATA_DATA_LIMIT',type:'NUMBER'},{name:'ANNUAL_REVENUE',type:'FLOAT'}]},
+  UNDERWRITING_APPROVED: { domain:'Credit', grain:'One row per approved underwrite', orderBy:'UNDERWRITTEN_DATE ASC', columns:[
+    {name:'ORG_ID',type:'TEXT',fk:true}]},
+  MART_UNDW_TAKTILE_OUTPUT: { domain:'Credit', grain:'One row per underwriting decision', orderBy:'SUPP_TAKTILE_RESP_CREATED_AT ASC', columns:[
+    {name:'SUPP_TAKTILE_RESP_ID',type:'TEXT',pk:true},{name:'SUPP_TAKTILE_RESP_DECISION_ID',type:'TEXT',fk:true},
+    {name:'SUPP_TAKTILE_RESP_ORGANIZATION',type:'TEXT',fk:true},{name:'SUPP_TAKTILE_RESP_DECISION',type:'TEXT'},
+    {name:'SUPP_TAKTILE_RESP_LIMIT',type:'NUMBER'},{name:'SUPP_TAKTILE_RESP_RISK_RANK',type:'FLOAT'}]},
+  JIRA_TICKETS: { domain:'Credit', grain:'One ticket per decision', orderBy:'TICKET_CREATION_DATE ASC', columns:[
+    {name:'JIRA_ID',type:'TEXT',pk:true},{name:'TICKET_KEY',type:'TEXT'},{name:'TAKTILE_DECISION_ID',type:'TEXT',fk:true},
+    {name:'STATUS',type:'TEXT'},{name:'TAKTILE_DECISION',type:'TEXT'},{name:'ASSIGNEE',type:'TEXT'}]},
+  JIRA_DECISION_IDS: { domain:'Credit', grain:'One ticket per multiple decisions', orderBy:'SOURCE_DATE ASC', columns:[
+    {name:'DECISION_ID',type:'TEXT',fk:true},{name:'TICKET_KEY',type:'TEXT',fk:true},
+    {name:'JIRA_ID',type:'TEXT',fk:true},{name:'SOURCE_ID',type:'TEXT'},{name:'SOURCE_TYPE',type:'TEXT'}]},
+  JIRA_TICKET_COMMENTS: { domain:'Credit', grain:'Many comments per ticket', orderBy:'TICKET_KEY ASC, COMMENT_CREATED ASC', columns:[
+    {name:'COMMENT_ID',type:'TEXT',pk:true},{name:'TICKET_KEY',type:'TEXT',fk:true},
+    {name:'JIRA_ID',type:'TEXT',fk:true},{name:'COMMENT_AUTHOR',type:'TEXT'},{name:'COMMENT_BODY',type:'TEXT'}]},
+  DELINQUENCY_SUMMARY: { domain:'Credit', grain:'One row per business', orderBy:'ORG_ID ASC', columns:[
+    {name:'ORG_ID',type:'TEXT',fk:true},{name:'PARTNER_ID',type:'TEXT'},{name:'CURRENT_LIMIT',type:'NUMBER'},
+    {name:'TOTAL_LOANS',type:'NUMBER'},{name:'DELINQUENT_LOANS_30',type:'NUMBER'},{name:'DELINQUENT_LOANS_90',type:'NUMBER'}]},
+  DELINQUENCY_SUMMARY_BY_DAY: { domain:'Credit', grain:'One row per business per day', orderBy:'ORG_ID ASC, SNAPSHOT_DATE ASC', columns:[
+    {name:'ORG_ID',type:'TEXT',fk:true},{name:'PARTNER_ID',type:'TEXT'},{name:'SNAPSHOT_DATE',type:'DATE'}]},
+  HERON_BANKING_TRANSACTIONS: { domain:'Credit', grain:'One row per transaction per business', orderBy:'ORGANIZATION ASC, TRANSACTION_DATE ASC', columns:[
+    {name:'HERON_ID',type:'TEXT',fk:true},{name:'ORGANIZATION',type:'TEXT',fk:true},{name:'TRANSACTION_ID',type:'TEXT'},
+    {name:'AMOUNT',type:'NUMBER'},{name:'CATEGORY',type:'TEXT'},{name:'TRANSACTION_DATE',type:'TIMESTAMP'}]},
+  HERON_PL_DATA: { domain:'Credit', grain:'One row per business per underwrite', orderBy:'ORGANIZATION ASC, CREATED_DT ASC', columns:[
+    {name:'ORGANIZATION',type:'TEXT',fk:true},{name:'NAME',type:'TEXT'},{name:'LAST_CREATED',type:'DATE'},
+    {name:'MONTH_M0_PARTIAL',type:'FLOAT'},{name:'MONTH_M1',type:'FLOAT'}]},
+  HERON_SCORECARD_DATA: { domain:'Credit', grain:'One row per business per underwrite', orderBy:'ORGANIZATION ASC', columns:[
+    {name:'ORGANIZATION',type:'TEXT',fk:true}]},
+  POOLED_EXPOSURES: { domain:'Credit', grain:'One row per organization', orderBy:'ANCHOR_ORG ASC', columns:[
+    {name:'ANCHOR_ORG',type:'TEXT',fk:true},{name:'ALL_ORGS_IN_GROUP',type:'TEXT'},{name:'OUTSTANDING_BALANCE',type:'NUMBER'},
+    {name:'TOTAL_CREDIT_LIMIT',type:'NUMBER'},{name:'DELINQUENT_LOANS',type:'NUMBER'},{name:'MATCH_TYPES',type:'TEXT'}]},
+};
+
+const EDGES = [
+  {s:'MART_BUS_INFO',           t:'MART_CORE_SUMMARY',           sc:'ORG_ID',                       tc:'ORGANIZATION_ID'},
+  {s:'MART_BUS_INFO',           t:'MART_INTERNAL_CREDIT_ACCOUNT',sc:'ORG_ID',                       tc:'ORG_PARAM_BUSINESS'},
+  {s:'MART_CORE_LOAN_PRG',      t:'MART_CORE_SUMMARY',           sc:'LMS_LOAN_PRG_ID',              tc:'LOAN_PROGRAM'},
+  {s:'MART_CORE_LOAN_PRG',      t:'MART_CORE_LBH',               sc:'LMS_LOAN_PRG_ID',              tc:'LMS_LBH_LOAN_PRG_ID'},
+  {s:'MART_CORE_SUMMARY',       t:'MART_CORE_LBH',               sc:'LOAN_ID',                      tc:'LMS_LBH_LOAN_ID'},
+  {s:'MART_CORE_SUMMARY',       t:'MART_CORE_FULL_TRSCT',        sc:'LOAN_ID',                      tc:'LOAN_ID'},
+  {s:'MART_CORE_SUMMARY',       t:'MART_INST_LBH',               sc:'LOAN_ID',                      tc:'LMS_INST_LOAN'},
+  {s:'MART_BUS_INFO',           t:'DELINQUENCY_SUMMARY',         sc:'ORG_ID',                       tc:'ORG_ID'},
+  {s:'MART_BUS_INFO',           t:'DELINQUENCY_SUMMARY_BY_DAY',  sc:'ORG_ID',                       tc:'ORG_ID'},
+  {s:'MART_BUS_INFO',           t:'UNDERWRITING_ALL',            sc:'ORG_ID',                       tc:'ORG_ID'},
+  {s:'MART_BUS_INFO',           t:'UNDERWRITING_APPROVED',       sc:'ORG_ID',                       tc:'ORG_ID'},
+  {s:'MART_BUS_INFO',           t:'MART_UNDW_TAKTILE_OUTPUT',    sc:'ORG_ID',                       tc:'SUPP_TAKTILE_RESP_ORGANIZATION'},
+  {s:'MART_BUS_INFO',           t:'HERON_BANKING_TRANSACTIONS',  sc:'HERON_ID',                     tc:'HERON_ID'},
+  {s:'MART_BUS_INFO',           t:'HERON_PL_DATA',               sc:'ORG_ID',                       tc:'ORGANIZATION'},
+  {s:'MART_BUS_INFO',           t:'HERON_SCORECARD_DATA',        sc:'ORG_ID',                       tc:'ORGANIZATION'},
+  {s:'MART_BUS_INFO',           t:'POOLED_EXPOSURES',            sc:'ORG_ID',                       tc:'ANCHOR_ORG'},
+  {s:'JIRA_TICKETS',            t:'JIRA_TICKET_COMMENTS',        sc:'TICKET_KEY',                   tc:'TICKET_KEY'},
+  {s:'JIRA_TICKETS',            t:'JIRA_DECISION_IDS',           sc:'TICKET_KEY',                   tc:'TICKET_KEY'},
+  {s:'UNDERWRITING_ALL',        t:'JIRA_DECISION_IDS',           sc:'DATA_METADATA_DECISION_ID',    tc:'DECISION_ID'},
+  {s:'MART_UNDW_TAKTILE_OUTPUT',t:'JIRA_DECISION_IDS',           sc:'SUPP_TAKTILE_RESP_DECISION_ID',tc:'DECISION_ID'},
+  {s:'JIRA_TICKETS',            t:'MART_UNDW_TAKTILE_OUTPUT',    sc:'TAKTILE_DECISION_ID',          tc:'SUPP_TAKTILE_RESP_DECISION_ID'},
+];
+
+// ── POSITIONS ─────────────────────────────────────────────────────────────────
+// x, y = centre of node in canvas space
+const NODE_POS = {
+  // Partners column (left)
+  MART_BUS_INFO:                   {x:140, y:340},
+  MART_CORE_LOAN_PRG:              {x:140, y:420},
+  MART_INTERNAL_CREDIT_ACCOUNT:    {x:140, y:500},
+
+  // Loans column (middle)
+  MART_CORE_SUMMARY:               {x:420, y:260},
+  MART_CORE_LBH:                   {x:420, y:340},
+  MART_CORE_FULL_TRSCT:            {x:420, y:420},
+  MART_INST_LBH:                   {x:420, y:500},
+
+  // Credit column (right) — two sub-columns
+  UNDERWRITING_ALL:                {x:720, y:140},
+  UNDERWRITING_APPROVED:           {x:720, y:220},
+  MART_UNDW_TAKTILE_OUTPUT:        {x:720, y:300},
+  JIRA_TICKETS:                    {x:720, y:380},
+  JIRA_DECISION_IDS:               {x:720, y:460},
+  JIRA_TICKET_COMMENTS:            {x:720, y:540},
+  DELINQUENCY_SUMMARY:             {x:980, y:220},
+  DELINQUENCY_SUMMARY_BY_DAY:      {x:980, y:300},
+  HERON_BANKING_TRANSACTIONS:      {x:980, y:380},
+  HERON_PL_DATA:                   {x:980, y:460},
+  HERON_SCORECARD_DATA:            {x:980, y:540},
+  POOLED_EXPOSURES:                {x:980, y:620},
+};
+
+const CANVAS_W = 1200, CANVAS_H = 760;
+
+// ── BUILD DOM ─────────────────────────────────────────────────────────────────
+const canvas    = document.getElementById('canvas');
+const edgeSvg   = document.getElementById('edge-svg');
+const panel     = document.getElementById('panel');
+const panelBody = document.getElementById('panel-body');
+const etip      = document.getElementById('etip');
+const hint      = document.getElementById('hint');
+
+canvas.style.width  = CANVAS_W + 'px';
+canvas.style.height = CANVAS_H + 'px';
+edgeSvg.setAttribute('width',  CANVAS_W);
+edgeSvg.setAttribute('height', CANVAS_H);
+
+// Domain background labels
+const DOMAIN_LABELS = [
+  {label:'PARTNERS', x:20,  y:20, color:'#3b5bdb'},
+  {label:'LOANS',    x:300, y:20, color:'#2f9e44'},
+  {label:'CREDIT',   x:600, y:20, color:'#e67700'},
+];
+DOMAIN_LABELS.forEach(d => {
+  const el = document.createElement('div');
+  el.className = 'dlabel';
+  el.textContent = d.label;
+  el.style.left  = d.x + 'px';
+  el.style.top   = d.y + 'px';
+  el.style.color = d.color;
+  canvas.appendChild(el);
+});
+
+// Build node elements
+const nodeEls = {};
+Object.entries(NODE_POS).forEach(([id, pos]) => {
+  const t   = TABLES[id];
+  const div = document.createElement('div');
+  div.className = `tnode domain-${t.domain}`;
+  div.textContent = id;
+  div.style.left = pos.x + 'px';
+  div.style.top  = pos.y + 'px';
+  div.dataset.id = id;
+  canvas.appendChild(div);
+  nodeEls[id] = div;
+});
+
+// Draw edges
+function getMidPoint(id) {
+  const pos = NODE_POS[id];
+  return { x: pos.x, y: pos.y };
+}
+
+const edgePaths = [];
+EDGES.forEach((e, i) => {
+  const s = getMidPoint(e.s);
+  const t = getMidPoint(e.t);
+
+  // Curved bezier path
+  const dx = t.x - s.x, dy = t.y - s.y;
+  const cx1 = s.x + dx * 0.5, cy1 = s.y;
+  const cx2 = s.x + dx * 0.5, cy2 = t.y;
+  const d   = `M ${s.x} ${s.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${t.x} ${t.y}`;
+
+  // Visible line
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', '#2d3748');
+  path.setAttribute('stroke-width', '1.5');
+  path.setAttribute('marker-end', 'url(#arrow)');
+  path.dataset.idx = i;
+  edgeSvg.appendChild(path);
+
+  // Wide invisible hit area on top
+  const hit = document.createElementNS('http://www.w3.org/2000/svg','path');
+  hit.setAttribute('d', d);
+  hit.setAttribute('fill', 'none');
+  hit.setAttribute('stroke', 'transparent');
+  hit.setAttribute('stroke-width', '14');
+  hit.style.cursor = 'pointer';
+  hit.dataset.idx = i;
+  edgeSvg.appendChild(hit);
+
+  edgePaths.push({ visible: path, hit, data: e });
+});
+
+// Arrow marker
+const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+defs.innerHTML = `
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L8,3 z" fill="#2d3748"/>
+  </marker>
+  <marker id="arrow-active" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L8,3 z" fill="#4f7cff"/>
+  </marker>`;
+edgeSvg.insertBefore(defs, edgeSvg.firstChild);
+
+// ── PAN & ZOOM ────────────────────────────────────────────────────────────────
+let panX = 20, panY = 20, zoom = 1;
+let dragging = false, dragStartX, dragStartY, panStartX, panStartY;
+const wrap = document.getElementById('canvas-wrap');
+
+function applyTransform() {
+  canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+}
+applyTransform();
+
+wrap.addEventListener('mousedown', e => {
+  if (e.target.classList.contains('tnode')) return; // let node clicks through
+  dragging = true;
+  wrap.classList.add('dragging');
+  dragStartX = e.clientX; dragStartY = e.clientY;
+  panStartX  = panX;      panStartY  = panY;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  panX = panStartX + (e.clientX - dragStartX);
+  panY = panStartY + (e.clientY - dragStartY);
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { dragging = false; wrap.classList.remove('dragging'); });
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+  zoom = Math.min(2, Math.max(0.3, zoom * delta));
+  applyTransform();
+}, { passive: false });
+
+// ── PANEL ─────────────────────────────────────────────────────────────────────
+let selectedNode = null;
+
+function openPanel(id) {
+  const t = TABLES[id];
+  if (!t) return;
+  const ac = DOMAIN_COLORS[t.domain].accent;
+
+  // Deselect old
+  if (selectedNode) nodeEls[selectedNode] && nodeEls[selectedNode].classList.remove('selected');
+  selectedNode = id;
+  nodeEls[id].classList.add('selected');
+
+  document.getElementById('panel-domain').textContent = t.domain;
+  document.getElementById('panel-domain').style.color = ac;
+  document.getElementById('panel-title').textContent  = id;
+  document.getElementById('panel-grain').textContent  = t.grain;
+
+  let html = `<div class="sec">Columns</div>`;
+  t.columns.forEach(c => {
+    const b = c.pk ? `<span class="badge pk">PK</span>` : c.fk ? `<span class="badge fk">FK</span>` : '';
+    html += `<div class="col-row">${b}<span class="col-name">${c.name}</span><span class="col-type">${c.type}</span></div>`;
+  });
+
+  const joins = EDGES.filter(e => e.s === id || e.t === id);
+  if (joins.length) {
+    html += `<div class="sec">Joins</div>`;
+    joins.forEach(j => {
+      const other  = j.s === id ? j.t  : j.s;
+      const myCol  = j.s === id ? j.sc : j.tc;
+      const theirC = j.s === id ? j.tc : j.sc;
+      const dir    = j.s === id ? '→'  : '←';
+      html += `<div class="join-row"><span class="join-tbl">${other}</span><span class="join-cols">${myCol} ${dir} ${theirC}</span></div>`;
+    });
+  }
+
+  // ORDER BY recommendation
+  if (t.orderBy) {
+    html += `<div class="sec">Suggested Order By</div>`;
+    html += `<div class="orderby-box">
+      <span class="ob-comment">-- Recommended for consistent results</span>ORDER BY ${t.orderBy}
+    </div>`;
+  }
+
+  // Retool link
+  const retoolUrl = `https://oatfi.retool.com/apps/d3970bbe-1ef0-11f1-8bc9-7f66ca7df391/BizOps/OatFi%20data%20dicitonary/Table_Detail?domain=${encodeURIComponent(t.domain)}&table=${encodeURIComponent(id)}`;
+  html += `<div class="sec">Dictionary</div>`;
+  html += `<a class="retool-link" href="${retoolUrl}" target="_blank" rel="noopener">
+    ↗ View full definition in Retool
+  </a>`;
+
+  panelBody.innerHTML = html;
+  panel.classList.add('open');
+  hint.style.display = 'none';
+  hideEtip();
+}
+
+function closePanel() {
+  if (selectedNode) { nodeEls[selectedNode] && nodeEls[selectedNode].classList.remove('selected'); selectedNode = null; }
+  panel.classList.remove('open');
+  hint.style.display = 'block';
+}
+
+document.getElementById('panel-close').onclick = closePanel;
+
+// ── EDGE TOOLTIP ──────────────────────────────────────────────────────────────
+let activeEdgeIdx = null;
+
+function showEtip(edgeData, edgeIdx, clientX, clientY) {
+  const srcColor = DOMAIN_COLORS[TABLES[edgeData.s].domain].accent;
+  const tgtColor = DOMAIN_COLORS[TABLES[edgeData.t].domain].accent;
+  document.getElementById('etip-content').innerHTML = `
+    <div class="etip-label">Join Condition</div>
+    <div class="etip-tbl" style="color:${srcColor}">${edgeData.s}</div>
+    <span class="etip-col">${edgeData.sc}</span>
+    <span class="etip-arrow">↓</span>
+    <div class="etip-tbl" style="color:${tgtColor}">${edgeData.t}</div>
+    <span class="etip-col">${edgeData.tc}</span>
+  `;
+  // Reset previous active edge
+  if (activeEdgeIdx !== null) {
+    edgePaths[activeEdgeIdx].visible.setAttribute('stroke', '#2d3748');
+    edgePaths[activeEdgeIdx].visible.setAttribute('marker-end', 'url(#arrow)');
+  }
+  activeEdgeIdx = edgeIdx;
+  edgePaths[edgeIdx].visible.setAttribute('stroke', '#4f7cff');
+  edgePaths[edgeIdx].visible.setAttribute('stroke-width', '2.5');
+  edgePaths[edgeIdx].visible.setAttribute('marker-end', 'url(#arrow-active)');
+
+  const wrapRect = wrap.getBoundingClientRect();
+  let x = clientX - wrapRect.left + 12;
+  let y = clientY - wrapRect.top  + 12;
+  if (x + 240 > wrapRect.width  - 10) x = clientX - wrapRect.left - 252;
+  if (y + 190 > wrapRect.height - 10) y = clientY - wrapRect.top  - 202;
+  etip.style.left = Math.max(6, x) + 'px';
+  etip.style.top  = Math.max(6, y) + 'px';
+  etip.classList.add('show');
+}
+
+function hideEtip() {
+  if (activeEdgeIdx !== null) {
+    edgePaths[activeEdgeIdx].visible.setAttribute('stroke', '#2d3748');
+    edgePaths[activeEdgeIdx].visible.setAttribute('stroke-width', '1.5');
+    edgePaths[activeEdgeIdx].visible.setAttribute('marker-end', 'url(#arrow)');
+    activeEdgeIdx = null;
+  }
+  etip.classList.remove('show');
+}
+
+document.getElementById('etip-close').onclick = hideEtip;
+
+// ── CLICK EVENTS ──────────────────────────────────────────────────────────────
+// Node clicks — direct DOM, no library
+Object.entries(nodeEls).forEach(([id, el]) => {
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    openPanel(id);
+  });
+});
+
+// Edge hit area clicks
+edgePaths.forEach((ep, i) => {
+  ep.hit.addEventListener('click', e => {
+    e.stopPropagation();
+    closePanel();
+    showEtip(ep.data, i, e.clientX, e.clientY);
+  });
+});
+
+// Click on empty canvas = close everything
+wrap.addEventListener('click', e => {
+  if (e.target === wrap || e.target === canvas || e.target === edgeSvg) {
+    closePanel();
+    hideEtip();
+  }
+});
+
+// ── SEARCH ────────────────────────────────────────────────────────────────────
+document.getElementById('search').addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  Object.entries(nodeEls).forEach(([id, el]) => {
+    el.style.opacity = (!q || id.toLowerCase().includes(q)) ? '1' : '0.12';
+  });
+});
+
+// ── RESET ─────────────────────────────────────────────────────────────────────
+document.getElementById('reset-btn').addEventListener('click', () => {
+  panX = 20; panY = 20; zoom = 1;
+  applyTransform();
+  closePanel();
+  hideEtip();
+  document.getElementById('search').value = '';
+  Object.values(nodeEls).forEach(el => el.style.opacity = '1');
+});
+</script>
+</div>
+</body>
+</html>
