@@ -114,6 +114,7 @@
   .tnode.domain-Partners { background: #131f3d; border-color: #2d4499; color: #93c5fd; }
   .tnode.domain-Loans    { background: #0b1f11; border-color: #1f6b30; color: #86efac; }
   .tnode.domain-Credit   { background: #1f1408; border-color: #9a5000; color: #fbbf24; }
+  .tnode.domain-Capital\ Markets { background: #1a0a2e; border-color: #6b21a8; color: #d8b4fe; }
 
   /* DOMAIN LABELS */
   .dlabel {
@@ -271,6 +272,7 @@ const DOMAIN_COLORS = {
   Partners: { border: '#2d4499', bg: '#131f3d', text: '#93c5fd', accent: '#3b5bdb' },
   Loans:    { border: '#1f6b30', bg: '#0b1f11', text: '#86efac', accent: '#2f9e44' },
   Credit:   { border: '#9a5000', bg: '#1f1408', text: '#fbbf24', accent: '#e67700' },
+ 'Capital Markets': { border: '#6b21a8', bg: '#1a0a2e', text: '#d8b4fe', accent: '#9333ea' },
 };
 
 const TABLES = {
@@ -329,6 +331,33 @@ const TABLES = {
   POOLED_EXPOSURES: { domain:'Credit', grain:'One row per organization', orderBy:'ANCHOR_ORG ASC', columns:[
     {name:'ANCHOR_ORG',type:'TEXT',fk:true},{name:'ALL_ORGS_IN_GROUP',type:'TEXT'},{name:'OUTSTANDING_BALANCE',type:'NUMBER'},
     {name:'TOTAL_CREDIT_LIMIT',type:'NUMBER'},{name:'DELINQUENT_LOANS',type:'NUMBER'},{name:'MATCH_TYPES',type:'TEXT'}]},
+ HIST_BUS_INFO_SNAPSHOT: { domain:'Partners', grain:'One row per organization per change period', orderBy:'ORG_ID ASC, DBT_VALID_FROM ASC', columns:[
+  {name:'ORG_ID',type:'TEXT',pk:true},{name:'DBT_VALID_FROM',type:'TIMESTAMP',pk:true},{name:'DBT_VALID_TO',type:'TIMESTAMP'},
+  {name:'ORG_NAME',type:'TEXT'},{name:'ORG_ACCOUNT_STATUS',type:'TEXT'},{name:'CRED_LIM',type:'NUMBER'},
+  {name:'ORG_KYB_REVIEW_STATUS',type:'TEXT'},{name:'ORG_CREATED_AT',type:'TIMESTAMP'}]},
+RAW_MONGO_LMS_PAYMENT_REQUEST: { domain:'Loans', grain:'One row per payment request', orderBy:'CREATED_AT ASC', columns:[
+  {name:'_ID',type:'TEXT',pk:true},{name:'ORGANIZATION',type:'TEXT',fk:true},{name:'STATUS',type:'TEXT'},
+  {name:'AMOUNT',type:'NUMBER'},{name:'TRIGGERED_BY',type:'TEXT'},{name:'CREATED_AT',type:'TEXT'},
+  {name:'PAYLOAD_LOANID',type:'TEXT',fk:true},{name:'SETTLEMENT_DATE',type:'TEXT'},{name:'ERROR_MESSAGE',type:'TEXT'}]},
+CASH_CURVES: { domain:'Capital Markets', grain:'One row per loan per month per cash flow type', orderBy:'LOAN_ID ASC, MTH_DT ASC', columns:[
+  {name:'LOAN_ID',type:'TEXT',fk:true},{name:'ORIGINATION_DATE',type:'DATE'},{name:'MTH_DT',type:'DATE'},
+  {name:'PARTNER_NAME',type:'TEXT'},{name:'LMS_LOAN_PRG_TYPE',type:'TEXT'},
+  {name:'AMOUNT',type:'NUMBER'},{name:'TYPE',type:'TEXT'},{name:'MONTHS_OUT',type:'TEXT'}]},
+VIOLA_TAPE_LOAN_LEVEL: { domain:'Capital Markets', grain:'One row per loan per cutoff date', orderBy:'LOAN_ID ASC, CUTOFF_DT ASC', columns:[
+  {name:'LOAN_ID',type:'TEXT',fk:true},{name:'CUTOFF_DT',type:'NUMBER'},{name:'ORG_ID',type:'TEXT',fk:true},
+  {name:'LOAN_STATUS_VIOLA',type:'TEXT'},{name:'PRODTYPE',type:'TEXT'},{name:'PARTNER_NAME',type:'TEXT'},
+  {name:'MODELTYPE',type:'TEXT'},{name:'ORIG_BALANCE_USD',type:'NUMBER'},{name:'CURRUPB_USD',type:'NUMBER'},
+  {name:'DQ_DAYS',type:'NUMBER'},{name:'VIOLA_ELIGIBLE',type:'TEXT'}]},
+ARCHITECT_TAPE_LOAN_LEVEL: { domain:'Capital Markets', grain:'One row per loan per reporting date', orderBy:'LOAN_ID ASC, REPORTING_DATE ASC', columns:[
+  {name:'LOAN_ID',type:'TEXT',fk:true},{name:'REPORTING_DATE',type:'DATE'},{name:'DEBTOR_ID',type:'TEXT',fk:true},
+  {name:'PARTNER_PLATFORM',type:'TEXT'},{name:'STATUS',type:'TEXT'},{name:'DAYS_PAST_DUE',type:'NUMBER'},
+  {name:'ORIG_BALANCE',type:'NUMBER'},{name:'OUTSTANDING_LINE_OF_CREDIT',type:'NUMBER'},
+  {name:'RISK_RANK',type:'TEXT'},{name:'VIOLA_ELIGIBLE',type:'TEXT'}]},
+RAW_MONGO_CAPITAL_MARKET_LEDGER: { domain:'Capital Markets', grain:'One row per capital market ledger entry', orderBy:'CREATED_AT ASC', columns:[
+  {name:'_ID',type:'TEXT',pk:true},{name:'LOAN',type:'TEXT',fk:true},{name:'ORGANIZATION',type:'TEXT',fk:true},
+  {name:'PARTNER',type:'TEXT'},{name:'SELLER_PORTFOLIO',type:'TEXT'},{name:'BUYER_PORTFOLIO',type:'TEXT'},
+  {name:'TRADE_DAY',type:'TEXT'},{name:'SETTLE_DAY',type:'TEXT'},
+  {name:'PRICE',type:'FLOAT'},{name:'GAIN_LOSS',type:'FLOAT'}]},
 };
 
 const EDGES = [
@@ -353,6 +382,12 @@ const EDGES = [
   {s:'UNDERWRITING_ALL',        t:'JIRA_DECISION_IDS',           sc:'DATA_METADATA_DECISION_ID',    tc:'DECISION_ID'},
   {s:'MART_UNDW_TAKTILE_OUTPUT',t:'JIRA_DECISION_IDS',           sc:'SUPP_TAKTILE_RESP_DECISION_ID',tc:'DECISION_ID'},
   {s:'JIRA_TICKETS',            t:'MART_UNDW_TAKTILE_OUTPUT',    sc:'TAKTILE_DECISION_ID',          tc:'SUPP_TAKTILE_RESP_DECISION_ID'},
+  {s:'RAW_MONGO_LMS_PAYMENT_REQUEST', t:'MART_CORE_FULL_TRSCT',    sc:'_ID',     tc:'PAYMENT_REQUEST'},
+  {s:'MART_BUS_INFO',                 t:'HIST_BUS_INFO_SNAPSHOT',   sc:'ORG_ID',  tc:'ORG_ID'},
+  {s:'MART_CORE_SUMMARY',             t:'CASH_CURVES',              sc:'LOAN_ID', tc:'LOAN_ID'},
+  {s:'MART_CORE_SUMMARY',             t:'VIOLA_TAPE_LOAN_LEVEL',    sc:'LOAN_ID', tc:'LOAN_ID'},
+  {s:'MART_CORE_SUMMARY',             t:'ARCHITECT_TAPE_LOAN_LEVEL',sc:'LOAN_ID', tc:'LOAN_ID'},
+  {s:'MART_CORE_SUMMARY',             t:'RAW_MONGO_CAPITAL_MARKET_LEDGER', sc:'LOAN_ID', tc:'LOAN'},
 ];
 
 // ── POSITIONS ─────────────────────────────────────────────────────────────────
@@ -382,9 +417,15 @@ const NODE_POS = {
   HERON_PL_DATA:                   {x:980, y:460},
   HERON_SCORECARD_DATA:            {x:980, y:540},
   POOLED_EXPOSURES:                {x:980, y:620},
+  HIST_BUS_INFO_SNAPSHOT:          {x:140,  y:580},
+  RAW_MONGO_LMS_PAYMENT_REQUEST:   {x:420,  y:580},
+  CASH_CURVES:                     {x:1260, y:220},
+  VIOLA_TAPE_LOAN_LEVEL:           {x:1260, y:300},
+  ARCHITECT_TAPE_LOAN_LEVEL:       {x:1260, y:380},
+  RAW_MONGO_CAPITAL_MARKET_LEDGER: {x:1260, y:460},
 };
 
-const CANVAS_W = 1200, CANVAS_H = 760;
+const CANVAS_W = 1550, CANVAS_H = 760;
 
 // ── BUILD DOM ─────────────────────────────────────────────────────────────────
 const canvas    = document.getElementById('canvas');
@@ -404,6 +445,7 @@ const DOMAIN_LABELS = [
   {label:'PARTNERS', x:20,  y:20, color:'#3b5bdb'},
   {label:'LOANS',    x:300, y:20, color:'#2f9e44'},
   {label:'CREDIT',   x:600, y:20, color:'#e67700'},
+  {label:'CAPITAL MARKETS', x:1140, y:20, color:'#9333ea'},
 ];
 DOMAIN_LABELS.forEach(d => {
   const el = document.createElement('div');
